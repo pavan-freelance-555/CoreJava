@@ -1,0 +1,65 @@
+Use `rendered`, not `<f:event>`. It's checked fresh on every request, before the link is drawn, and it doesn't depend on Faces 4 event timing or saved view state, so it fixes both the first-load problem and the click problem.
+
+**1. XHTML:** put `rendered` on each restricted `panelGroup` and **remove its `<f:event>` line.**
+
+```xml
+<h:panelGroup layout="block" id="picBranchMngtLinkDiv"
+              rendered="#{applicationAccessBean.hasAccess('picBranchMngtLinkDiv')}">
+    <li><ui:insert name="picBranchMngtLinkDef">
+        <h:commandLink id="picBranchMngtLink"
+            value="#{tBundle.USER_ADMINISTRATION_PIC_BRANCH_MANAGEMENT_LINK}"
+            actionListener="#{userAdminNavBean.handleClick}"
+            action="#{userAdminNavBean.displayView}"/>
+    </ui:insert></li>
+    <!-- f:event removed -->
+</h:panelGroup>
+
+<h:panelGroup layout="block" id="trustBranchMngtLinkDiv"
+              rendered="#{applicationAccessBean.hasAccess('trustBranchMngtLinkDiv')}">
+    <li><ui:insert name="trustBranchMngtLinkDef">
+        <h:commandLink id="trustBranchMngtLink"
+            value="#{tBundle.USER_ADMINISTRATION_TRUST_BRANCH_MANAGEMENT_LINK}"
+            actionListener="#{userAdminNavBean.handleClick}"
+            action="#{userAdminNavBean.displayView}"/>
+    </ui:insert></li>
+</h:panelGroup>
+```
+
+Do the same for the other nav divs (trading limit, transfer limit, user management, role management) so they all behave the same way.
+
+**2. `ApplicationAccessBean`:** add `hasAccess` and point the old listener at it so other pages keep working.
+
+```java
+import jakarta.enterprise.context.SessionScoped;
+import jakarta.inject.Named;
+import jakarta.faces.event.ComponentSystemEvent;
+
+@Named("applicationAccessBean")
+@SessionScoped
+public class ApplicationAccessBean implements Serializable {
+
+    private final Map<String, Boolean> accessCache = new ConcurrentHashMap<>();
+
+    public boolean hasAccess(String componentId) {
+        return accessCache.computeIfAbsent(componentId, this::evaluateAccess);
+    }
+
+    private boolean evaluateAccess(String componentId) {
+        // MOVE the existing permission logic from checkComponentAccess here,
+        // using componentId instead of event.getComponent().getId()
+    }
+
+    // kept for other pages still using <f:event>
+    public void checkComponentAccess(ComponentSystemEvent event) {
+        UIComponent c = event.getComponent();
+        c.setRendered(hasAccess(c.getId()));
+    }
+}
+```
+
+Three things this depends on:
+- **Remove the `<f:event>`** from any component that has `rendered`. If you leave it, its `setRendered()` is saved in view state and overrides the `rendered` check.
+- The bean must use the **`jakarta.enterprise.context.SessionScoped`** import, not `javax.faces.bean`. Otherwise it's re-created empty on every call.
+- If your access check reads the client ID (for example `form:picBranchMngtLinkDiv`) and not the plain ID, pass that same string in `hasAccess(...)`.
+
+I can't see your current `checkComponentAccess` body, so the one gap is moving its logic into `evaluateAccess`. Paste that method and I'll write the exact code.
