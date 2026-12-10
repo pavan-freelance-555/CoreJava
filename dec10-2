@@ -1,0 +1,10 @@
+Yes, it worked before, and your code didn't change. PrimeFaces changed how it writes the label.
+
+Your console output shows `data-escape="false"`, so the item is marked "don't escape this label":
+
+- **Old PrimeFaces (JSF 2.x):** it respected that and wrote `&nbsp;` straight into the HTML. The browser read `&nbsp;` as a space, so you saw a blank.
+- **PrimeFaces 15:** for security (to stop XSS attacks), it escapes the label anyway and writes `&amp;nbsp;`. The browser shows that as the text `&nbsp;`.
+
+In simple words, the old version said "this is HTML code" and the new version says "this is plain text". The fix sends a real space character (`\u00A0`), which looks the same either way, so it works in both old and new versions.
+
+I can't name the exact PrimeFaces release where this changed. Your `outerHTML` result (`&amp;nbsp;` together with `data-escape="false"`) shows that's what is happening.
