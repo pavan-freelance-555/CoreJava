@@ -1,0 +1,24 @@
+Not a clean one, unfortunately. On the XHTML side:
+
+- **`f:selectItems var="..." itemLabel="..."` won't work.** Your list already holds `SelectItem` objects, and JSF uses those exactly as they are, ignoring `itemLabel`.
+- **There's no PrimeFaces attribute** to switch the old behaviour back on.
+- **A JavaScript workaround is possible**, but it's a patch on top: it runs after the page loads and has to run again after every AJAX update.
+
+If you still want it, put this in your base template (`BasePageTemplate.xhtml`):
+```html
+<h:outputScript target="body">
+  function fixNbspLabels() {
+    document.querySelectorAll(
+      '.ui-selectonemenu option, .ui-selectonemenu-item, .ui-selectonemenu-label'
+    ).forEach(function (el) {
+      if (el.textContent.trim() === '&nbsp;') el.textContent = '\u00A0';
+    });
+  }
+  fixNbspLabels();
+  $(document).on('pfAjaxComplete', fixNbspLabels);
+</h:outputScript>
+```
+
+The downsides: users may briefly see `&nbsp;` before the script runs, it depends on PrimeFaces CSS class names that can change in future upgrades, and it hides the problem instead of fixing it.
+
+**My recommendation** is a one-place Java change in `WebUtils.getStaticList()`: replace `"&nbsp;"` with `"\u00A0"` just before it returns the list. That's one small edit, it fixes every dropdown in the app, nothing flickers, and it survives future upgrades. It's less work than the JavaScript and much safer.
