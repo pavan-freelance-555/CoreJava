@@ -1,0 +1,34 @@
+I found it. The problem is `fileInputOf()`:
+
+```js
+function fileInputOf(wrapperId) {
+    var wrapper = document.getElementById(wrapperId);
+    return wrapper ? wrapper.querySelector("input[type=file]") : null;
+}
+```
+
+- With `p:fileUpload`, `englishfile` was a wrapper `<div>` with the file `<input>` inside it, so `querySelector` found it.
+- With `h:inputFile`, `englishfile` is the file `<input>` itself. `querySelector` only searches inside an element, so it finds nothing, returns `null`, and `input.click()` never runs.
+
+**Fix: replace `fileInputOf` with this version.** It works for both the old and new tags.
+
+```js
+function fileInputOf(id) {
+    var el = document.getElementById(id);
+    if (!el) return null;
+    // h:inputFile → the element IS the file input
+    if (el.tagName === "INPUT" && el.type === "file") return el;
+    // p:fileUpload → file input is inside the wrapper
+    return el.querySelector("input[type=file]");
+}
+```
+
+Nothing else needs to change:
+- `fileupload(this)` → `attachmentWrapperByImage` maps `englishimg` to `englishfile`, and the fixed function returns the input.
+- `setAttachmentName(this)` → `this.id` is `englishfile`, which matches your `if`.
+- `fileNameOf()` → it falls back to `wrapperObj.value`, which is the input's own value, so the file name still shows.
+- `deleteuplodedfile` → `getElementById("englishfile").value = ""` clears the input directly.
+
+Then press **Ctrl+F5** to reload without cache.
+
+The same fix covers French and Other Attachments if you change those to `h:inputFile` as well. Just keep their IDs the same (`frenchfile`, `otherFileAttachment0` to `otherFileAttachment4`).
