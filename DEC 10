@@ -1,0 +1,64 @@
+The `&nbsp;` label comes from your static list data (`WebUtils.getStaticList(...)`). Your loop only handles an empty label (`""`), not the text `"&nbsp;"`, so it reaches PrimeFaces 15 unchanged. Add a check for it.
+
+**1. Add this helper to `DropDownBean`:**
+```java
+private static final String NBSP_TEXT = "&nbsp;";
+private static final String NBSP_CHAR = "\u00A0"; // real non-breaking space
+
+private List<SelectItem> fixBlankLabels(List<SelectItem> itemList) {
+    for (SelectItem item : itemList) {
+        String label = item.getLabel();
+        if (label == null || label.trim().isEmpty()
+                || NBSP_TEXT.equalsIgnoreCase(label.trim())) {
+            item.setLabel(NBSP_CHAR);
+            item.setEscape(true);
+        }
+    }
+    return itemList;
+}
+```
+
+**2. Use it in your methods:**
+
+```java
+public List<SelectItem> getNewIssueSecuritySubTypeList() {
+    List<SelectItem> itemList = WebUtils.getStaticList("NEW_ISSUES_SECURITY_SUB_TYPE");
+    for (SelectItem item : itemList) {
+        if (((String) item.getValue()).trim().equals(Constants.NO_SELECT)) {
+            item.setValue(Constants.EMPTY_STRING);
+        }
+    }
+    return fixBlankLabels(itemList);
+}
+
+public List<SelectItem> getNewIssueSecuritySubTypeFixList() {
+    List<SelectItem> itemList = WebUtils.getStaticList("NEW_ISSUES_SECURITY_SUB_TYPE_FIX");
+    for (SelectItem item : itemList) {
+        if (((String) item.getValue()).trim().equals(Constants.NO_SELECT)) {
+            item.setValue(Constants.EMPTY_STRING);
+        }
+    }
+    return fixBlankLabels(itemList);
+}
+
+public List<SelectItem> getNewIssueRiskRatingList() {
+    return fixBlankLabels(WebUtils.getStaticList("NEW_ISSUES_Risk_Rating"));
+}
+```
+
+The old `if (label ... equals(EMPTY_STRING))` blocks are removed because the helper covers that case.
+
+**Better option, if you can edit `WebUtils.getStaticList`:** call the same fix there, just before it returns the list. That fixes every dropdown in the app at once, not just these three.
+
+```java
+// at the end of WebUtils.getStaticList(...)
+for (SelectItem item : list) {
+    if (item.getLabel() != null && "&nbsp;".equalsIgnoreCase(item.getLabel().trim())) {
+        item.setLabel("\u00A0");
+        item.setEscape(true);
+    }
+}
+return list;
+```
+
+After this, the hidden `<option>` should look like `<option value="">&nbsp;</option>`, and the dropdown will show a blank first entry.
